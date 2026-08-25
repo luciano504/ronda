@@ -132,6 +132,32 @@ li.item.livre .nome-in,li.item.livre .cod-in{
 }
 li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--tinta-fraca)}
 .sel.setor{margin-bottom:10px}
+button.similar-link{
+  grid-column:1/-1;justify-self:start;border:0;background:none;padding:4px 0 0;
+  color:var(--tinta-fraca);font-size:12.5px;font-weight:600;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px
+}
+button.similar-link:hover{color:var(--acento)}
+li.item.similar{
+  border-style:dashed;border-color:var(--acento);
+  background:var(--acento-suave);margin-top:-2px
+}
+li.item.similar .rotulo-similar{
+  grid-column:1;font-size:11px;font-weight:600;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--acento)
+}
+li.item.similar .entrada{grid-row:1/2;grid-column:2}
+li.item.similar .nome-in,li.item.similar .cod-in{
+  width:100%;border:0;border-bottom:1px solid var(--linha);background:transparent;
+  padding:5px 0;font-size:15px
+}
+li.item.similar .nome-in{grid-column:1/-1}
+li.item.similar .cod-linha{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+li.item.similar .cod-in{flex:1;font-family:"IBM Plex Mono",monospace;font-size:13px}
+button.bip-mini{
+  flex:none;border:0;border-radius:8px;background:var(--tinta);color:var(--carta);
+  font-size:12.5px;font-weight:600;padding:7px 12px;cursor:pointer
+}
 li.item.escondido,.grupo.escondido,ol.itens.escondido{display:none}
 button.bipar{
   width:100%;margin-bottom:12px;padding:13px;border:0;border-radius:10px;
@@ -408,12 +434,83 @@ function linhaItem(it){
   var e = caixaPreco("Preço do concorrente para " + (it.descricao || it.ean));
   var dif = document.createElement("div"); dif.className = "dif";
 
-  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(meu); li.appendChild(dif);
+  var acao = document.createElement("button");
+  acao.type = "button";
+  acao.className = "similar-link";
+  acao.textContent = "não tem esse — anotar similar";
+
+  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(meu);
+  li.appendChild(dif); li.appendChild(acao);
 
   e.input.addEventListener("input", function(){ comparar(li, it, e.input.value); });
   e.input.addEventListener("change", function(){ registrar(li, it, e.input); });
   e.input.addEventListener("keydown", function(ev){ if (ev.key === "Enter") e.input.blur(); });
+  acao.addEventListener("click", function(){ abrirSimilar(li, it); });
   return li;
+}
+
+/* ---- similar: o concorrente não trabalha o nosso item, trabalha um parecido ----
+   Guarda apontando para o KVI original, mas marcado — misturar as duas coisas na
+   mesma série faria a "variação de preço" virar troca de marca sem ninguém ver. */
+function abrirSimilar(liPai, itKvi){
+  if (liPai.nextSibling && liPai.nextSibling.classList &&
+      liPai.nextSibling.classList.contains("similar")){
+    liPai.nextSibling.querySelector(".nome-in").focus();
+    return;
+  }
+
+  var li = document.createElement("li");
+  li.className = "item similar";
+  li.dataset.secao = liPai.dataset.secao;
+
+  var tag = document.createElement("div");
+  tag.className = "rotulo-similar";
+  tag.textContent = "similar de " + (itKvi.descricao || itKvi.ean);
+
+  var nome = document.createElement("input");
+  nome.className = "nome-in";
+  nome.placeholder = "marca e gramatura (ex.: Oderich 170g)";
+  nome.setAttribute("aria-label", "Marca e gramatura do similar");
+
+  var linhaCod = document.createElement("div");
+  linhaCod.className = "cod-linha";
+  var cod = document.createElement("input");
+  cod.className = "cod-in";
+  cod.placeholder = "código de barras";
+  cod.inputMode = "numeric";
+  cod.setAttribute("aria-label", "Código de barras do similar");
+  var bip = document.createElement("button");
+  bip.type = "button"; bip.className = "bip-mini"; bip.textContent = "Bipar";
+  linhaCod.appendChild(cod); linhaCod.appendChild(bip);
+
+  var e = caixaPreco("Preço do similar");
+  var fechar = document.createElement("button");
+  fechar.type = "button"; fechar.className = "similar-link"; fechar.textContent = "cancelar";
+
+  li.appendChild(tag); li.appendChild(e.caixa);
+  li.appendChild(nome); li.appendChild(linhaCod); li.appendChild(fechar);
+  liPai.parentNode.insertBefore(li, liPai.nextSibling);
+  nome.focus();
+
+  bip.addEventListener("click", function(){ abrirCamera(cod); });
+  fechar.addEventListener("click", function(){ li.remove(); });
+
+  e.input.addEventListener("change", function(){
+    var codigo = cod.value.replace(/\D/g, "");
+    var texto = nome.value.trim();
+    if (!texto && !codigo){
+      estado("Diga qual produto é, ou bipe o código dele.", true);
+      return;
+    }
+    var it = {
+      ean: (codigo || ("SIM-" + normEan(itKvi.ean) + "-" + Date.now())).slice(0, 40),
+      descricao: texto || ("similar " + codigo),
+      livre: true,
+      similarDe: itKvi
+    };
+    registrar(li, it, e.input);
+  });
+  e.input.addEventListener("keydown", function(ev){ if (ev.key === "Enter") e.input.blur(); });
 }
 
 function montarSetores(){
@@ -552,14 +649,17 @@ function registrar(li, it, inp){
     valor: v,
     data_venda: new Date().toISOString(),
     dist_km: 0,
-    desc_origem: (it.livre ? "ronda · achado · " : "ronda manual · ") + (it.descricao || "")
+    desc_origem: it.similarDe
+      ? ("similar de " + it.similarDe.ean + " (" + (it.similarDe.descricao || "") + ") · " + it.descricao)
+      : ((it.livre ? "ronda · achado · " : "ronda manual · ") + (it.descricao || ""))
   };
   /* produto anotado na hora não existe no cadastro: cria a ficha antes do preço,
      senão a chave estrangeira derruba a gravação */
   if (it.livre) {
     api("pricing_item", {
       metodo: "POST",
-      corpo: [{ ean: it.ean, descricao: it.descricao.slice(0,60), tags: ["ACHADO"],
+      corpo: [{ ean: it.ean, descricao: it.descricao.slice(0,60),
+                tags: [it.similarDe ? "SIMILAR" : "ACHADO"],
                 ativo: false, comparavel: false }],
       prefer: "resolution=ignore-duplicates,return=minimal"
     }).catch(function(){ /* se a tabela não exigir, segue mesmo assim */ });
@@ -664,7 +764,10 @@ function acharItem(ean){
   return null;
 }
 
-function abrirCamera(){
+var destinoLeitura = null;   /* campo que recebe o código, quando vier de um similar */
+
+function abrirCamera(campoDestino){
+  destinoLeitura = campoDestino || null;
   var cx = $("camera");
   cx.classList.add("aberta");
   $("codManual").value = "";
@@ -719,6 +822,15 @@ function fecharCamera(){
 }
 
 function aoLer(codigo){
+  /* veio de um campo específico (similar): só preenche e sai do caminho */
+  if (destinoLeitura){
+    destinoLeitura.value = String(codigo).replace(/\D/g, "");
+    var alvo = destinoLeitura; destinoLeitura = null;
+    var li = alvo.closest("li");
+    if (li) li.querySelector(".entrada input").focus();
+    return;
+  }
+
   var it = acharItem(codigo);
 
   if (it){
