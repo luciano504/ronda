@@ -154,6 +154,16 @@ li.item.similar .nome-in,li.item.similar .cod-in{
 li.item.similar .nome-in{grid-column:1/-1}
 li.item.similar .cod-linha{grid-column:1/-1;display:flex;gap:8px;align-items:center}
 li.item.similar .cod-in{flex:1;font-family:"IBM Plex Mono",monospace;font-size:13px}
+.sugestao{
+  grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding-top:6px;font-size:12.5px;color:var(--tinta-fraca)
+}
+.sugestao .agrupado{color:var(--acento);font-weight:600}
+button.agrupar{
+  border:1px solid var(--acento);background:transparent;color:var(--acento);
+  border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;cursor:pointer
+}
+button.agrupar:hover{background:var(--acento);color:#fff}
 button.bip-mini{
   flex:none;border:0;border-radius:8px;background:var(--tinta);color:var(--carta);
   font-size:12.5px;font-weight:600;padding:7px 12px;cursor:pointer
@@ -453,11 +463,10 @@ function linhaItem(it){
    Guarda apontando para o KVI original, mas marcado — misturar as duas coisas na
    mesma série faria a "variação de preço" virar troca de marca sem ninguém ver. */
 function abrirSimilar(liPai, itKvi){
-  if (liPai.nextSibling && liPai.nextSibling.classList &&
-      liPai.nextSibling.classList.contains("similar")){
-    liPai.nextSibling.querySelector(".nome-in").focus();
-    return;
-  }
+  /* pode haver mais de um similar por KVI: a nova entra logo abaixo das que já existem */
+  var ancora = liPai;
+  while (ancora.nextSibling && ancora.nextSibling.classList &&
+         ancora.nextSibling.classList.contains("similar")) ancora = ancora.nextSibling;
 
   var li = document.createElement("li");
   li.className = "item similar";
@@ -489,7 +498,7 @@ function abrirSimilar(liPai, itKvi){
 
   li.appendChild(tag); li.appendChild(e.caixa);
   li.appendChild(nome); li.appendChild(linhaCod); li.appendChild(fechar);
-  liPai.parentNode.insertBefore(li, liPai.nextSibling);
+  ancora.parentNode.insertBefore(li, ancora.nextSibling);
   nome.focus();
 
   bip.addEventListener("click", function(){ abrirCamera(cod); });
@@ -578,6 +587,37 @@ function montarGrupos(){
 }
 
 /* ---- achados na visita: produto que o pesquisador resolve anotar ---- */
+/* ---- qual KVI esse produto parece? ----
+   O código de barras sozinho não diz nada (não temos base de EAN do mercado).
+   O sinal que existe é o texto que o pesquisador digita, então é nele que a
+   comparação é feita — e a sugestão é sempre uma pergunta, nunca automática. */
+var IGNORAR = {DE:1,DO:1,DA:1,COM:1,EM:1,TIPO:1,UN:1,KG:1,G:1,GR:1,ML:1,L:1,LT:1,
+               PCT:1,CX:1,PC:1,SACHE:1,LATA:1,POUCH:1,TRAD:1};
+
+function fichas(txt){
+  return String(txt || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase().split(/[^A-Z0-9]+/)
+    .filter(function(t){ return t.length >= 3 && !IGNORAR[t] && !/^\d+$/.test(t); });
+}
+
+function sugerirKvi(texto){
+  var alvo = fichas(texto);
+  if (!alvo.length) return null;
+  var melhor = null, melhorNota = 0;
+  itens.forEach(function(i){
+    var t = fichas(i.descricao), nota = 0;
+    t.forEach(function(x){
+      alvo.forEach(function(y){
+        if (x === y) nota += x.length;                       /* palavra igual */
+        else if (x.length > 4 && y.indexOf(x) === 0) nota += 2;  /* começo igual */
+      });
+    });
+    if (nota > melhorNota){ melhorNota = nota; melhor = i; }
+  });
+  return melhorNota >= 4 ? melhor : null;
+}
+
 function linhaLivre(){
   nLivres++;
   var it = { ean:"", descricao:"", preco_medio:null, livre:true };
@@ -599,7 +639,46 @@ function linhaLivre(){
   var e = caixaPreco("Preço do produto anotado");
   var dif = document.createElement("div"); dif.className = "dif";
 
-  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(cod); li.appendChild(dif);
+  var sugestao = document.createElement("div");
+  sugestao.className = "sugestao oculto";
+
+  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(cod);
+  li.appendChild(sugestao); li.appendChild(dif);
+
+  var timer = null;
+  nome.addEventListener("input", function(){
+    clearTimeout(timer);
+    timer = setTimeout(function(){
+      if (it.similarDe) return;
+      var k = sugerirKvi(nome.value);
+      if (!k){ sugestao.classList.add("oculto"); return; }
+      sugestao.innerHTML = "";
+      var txt = document.createElement("span");
+      txt.textContent = "parece " + (k.descricao || k.ean);
+      var bt = document.createElement("button");
+      bt.type = "button"; bt.className = "agrupar"; bt.textContent = "agrupar";
+      bt.addEventListener("click", function(){
+        it.similarDe = k;
+        li.classList.add("similar");
+        sugestao.innerHTML = "";
+        var marca = document.createElement("span");
+        marca.className = "agrupado";
+        marca.textContent = "agrupado com " + (k.descricao || k.ean);
+        sugestao.appendChild(marca);
+        var desfaz = document.createElement("button");
+        desfaz.type = "button"; desfaz.className = "agrupar"; desfaz.textContent = "desfazer";
+        desfaz.addEventListener("click", function(){
+          it.similarDe = null;
+          li.classList.remove("similar");
+          sugestao.classList.add("oculto");
+        });
+        sugestao.appendChild(desfaz);
+        e.input.focus();
+      });
+      sugestao.appendChild(txt); sugestao.appendChild(bt);
+      sugestao.classList.remove("oculto");
+    }, 350);
+  });
 
   function salvar(){
     var codigo = cod.value.replace(/\D/g, "");
