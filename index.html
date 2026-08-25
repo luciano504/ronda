@@ -564,8 +564,21 @@ $("salvarChave").addEventListener("click", function(){
     localStorage.setItem("rondaChave", chave);
     abrirApp();
   }).catch(function(e){
+    /* diagnóstico sem expor a chave: só o prefixo e o tamanho */
+    var p = v.slice(0, 10), n = v.length, msg;
+    if (/[•●∙*]/.test(v)) {
+      msg = "Você copiou os pontinhos, não a chave. No Supabase, use o ícone de copiar da linha — não selecione o texto com o dedo.";
+    } else if (p.indexOf("sb_publishable") === 0) {
+      msg = "Essa é a Publishable key. A que serve fica mais abaixo, na seção Secret keys.";
+    } else if (p.indexOf("sb_secret") !== 0 && p.indexOf("eyJ") !== 0) {
+      msg = "Isso não parece uma chave do Supabase (começa com “" + p + "”, " + n + " caracteres). Ela deve começar com sb_secret_.";
+    } else if (n < 30) {
+      msg = "A chave veio cortada: só " + n + " caracteres. Copie de novo pelo ícone de copiar.";
+    } else {
+      msg = "Chave recusada pelo Supabase (começa com “" + p + "”, " + n + " caracteres). Se você a revogou, crie uma nova em Secret keys.";
+    }
     chave = "";
-    $("estadoConfig").textContent = "Essa chave não foi aceita. Confira se copiou a service_role inteira.";
+    $("estadoConfig").textContent = msg;
   });
 });
 
