@@ -300,31 +300,22 @@ function montarConcorrentes(){
   var sel = $("conc");
   sel.innerHTML = "";
 
-  var daLoja = [], outros = [];
-  concorrentes.forEach(function(c){
-    if (c.ativo === false) return;
-    var lst = c.lojas;
-    if (Array.isArray(lst) && lst.indexOf(cod) >= 0) daLoja.push(c); else outros.push(c);
+  /* só os diretos DESTA praça: cada concorrente pertence à praça de uma loja,
+     e comparar preço com quem está na praça de outra filial não diz nada */
+  var daLoja = concorrentes.filter(function(c){
+    return c.ativo !== false && Array.isArray(c.lojas) && c.lojas.indexOf(cod) >= 0;
   });
 
-  function opcao(c){
+  daLoja.forEach(function(c){
     var o = document.createElement("option");
     o.value = campo(c, ["nome","razao_social","descricao","fantasia"], "concorrente");
     o.textContent = o.value;
-    return o;
-  }
-  function grupo(rotulo, lista){
-    if (!lista.length) return;
-    var g = document.createElement("optgroup");
-    g.label = rotulo;
-    lista.forEach(function(c){ g.appendChild(opcao(c)); });
-    sel.appendChild(g);
-  }
-  grupo("Diretos desta loja", daLoja);
-  grupo("Outros da região", outros);
+    sel.appendChild(o);
+  });
+
   if (!sel.options.length){
     var o = document.createElement("option");
-    o.textContent = "Nenhum concorrente cadastrado";
+    o.textContent = "Nenhum concorrente direto cadastrado";
     sel.appendChild(o);
   }
   var g2 = localStorage.getItem("rondaConc");
