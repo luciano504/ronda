@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#D8232A">
+<title>Ronda de Preços</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --papel:#EFF1F4; --carta:#FFFFFF; --tinta:#14161A; --tinta-fraca:#6A6E78;
+  --linha:#DCE0E6; --acento:#D8232A; --acento-suave:#FCEBEB;
+  --barato:#0F8A5F; --caro:#B45309; --sombra:0 1px 2px rgba(20,22,26,.06),0 8px 24px rgba(20,22,26,.05);
+  --r:12px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --papel:#0D0F12; --carta:#171A1F; --tinta:#E9EBEE; --tinta-fraca:#8B919C;
+    --linha:#262A31; --acento:#F2555A; --acento-suave:#2A1618;
+    --barato:#3FBF8F; --caro:#E0A34C; --sombra:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+  }
+}
+[data-theme="dark"]{
+  --papel:#0D0F12; --carta:#171A1F; --tinta:#E9EBEE; --tinta-fraca:#8B919C;
+  --linha:#262A31; --acento:#F2555A; --acento-suave:#2A1618;
+  --barato:#3FBF8F; --caro:#E0A34C; --sombra:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--papel); color:var(--tinta);
+  font:400 16px/1.5 "IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  -webkit-text-size-adjust:100%; padding-bottom:96px;
+}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-weight:700;margin:0;text-wrap:balance}
+.rotulo{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--tinta-fraca)}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.env{max-width:600px;margin:0 auto;padding:0 14px}
+
+/* ---------- topo ---------- */
+header{
+  position:sticky;top:0;z-index:20;background:var(--carta);
+  border-bottom:1px solid var(--linha);padding-top:env(safe-area-inset-top);
+}
+.marca{display:flex;align-items:center;gap:10px;padding:12px 0 10px}
+.etiqueta{
+  width:26px;height:26px;flex:none;border-radius:5px;background:var(--acento);
+  position:relative;transform:rotate(-8deg)
+}
+.etiqueta::after{content:"";position:absolute;top:5px;left:5px;width:6px;height:6px;border-radius:50%;background:var(--carta)}
+.marca h1{font-size:19px;letter-spacing:-.015em}
+.marca .sub{font-size:12px;color:var(--tinta-fraca);margin-left:auto;text-align:right;line-height:1.25}
+.contexto{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:12px}
+select,input,button{font:inherit;color:inherit}
+select,.campo{
+  width:100%;background:var(--papel);border:1px solid var(--linha);border-radius:10px;
+  padding:11px 12px;appearance:none;font-size:15px;
+}
+select:focus-visible,.campo:focus-visible,button:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.sel{position:relative}
+.sel::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-right:2px solid var(--tinta-fraca);border-bottom:2px solid var(--tinta-fraca);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+
+/* ---------- lista ---------- */
+.aviso{
+  background:var(--acento-suave);border:1px solid var(--linha);border-radius:var(--r);
+  padding:14px 16px;margin:16px 0;font-size:14px;line-height:1.55
+}
+.aviso strong{font-weight:600}
+.grupo{margin:18px 0 8px;display:flex;align-items:baseline;gap:10px}
+.grupo .conta{margin-left:auto;font-size:12px;color:var(--tinta-fraca)}
+ol.itens{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li.item{
+  background:var(--carta);border:1px solid var(--linha);border-radius:var(--r);
+  box-shadow:var(--sombra);padding:12px 14px;display:grid;
+  grid-template-columns:1fr 116px;gap:4px 12px;align-items:center
+}
+li.item.gravado{border-color:color-mix(in srgb,var(--barato) 45%,var(--linha))}
+.nome{font-size:15px;font-weight:500;line-height:1.3}
+.meu{font-size:12.5px;color:var(--tinta-fraca)}
+.meu b{font-weight:600;color:var(--tinta)}
+.entrada{grid-row:1/3;grid-column:2;display:flex;align-items:center;gap:6px;
+  background:var(--papel);border:1.5px solid var(--linha);border-radius:10px;padding:8px 10px}
+.entrada:focus-within{border-color:var(--acento)}
+.entrada span{font-size:13px;color:var(--tinta-fraca);font-weight:600}
+.entrada input{
+  width:100%;min-width:0;border:0;background:transparent;text-align:right;
+  font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:17px;
+  font-variant-numeric:tabular-nums;padding:0
+}
+.entrada input::-webkit-outer-spin-button,.entrada input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.dif{grid-column:1/-1;font-size:12.5px;font-weight:600;display:none;padding-top:2px}
+li.item[data-dif] .dif{display:block}
+li.item[data-dif="barato"] .dif{color:var(--barato)}
+li.item[data-dif="caro"] .dif{color:var(--caro)}
+li.item[data-dif="igual"] .dif{color:var(--tinta-fraca)}
+
+/* ---------- rodapé ---------- */
+footer{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--carta);
+  border-top:1px solid var(--linha);padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -6px 20px rgba(20,22,26,.07)
+}
+.barra{display:flex;align-items:center;gap:12px;padding:12px 0}
+.progresso{flex:1;min-width:0}
+.progresso .n{font-size:14px;font-weight:600}
+.trilho{height:5px;border-radius:3px;background:var(--linha);margin-top:6px;overflow:hidden}
+.trilho i{display:block;height:100%;width:0;background:var(--acento);transition:width .3s ease}
+button.principal{
+  border:0;border-radius:10px;background:var(--acento);color:#fff;font-weight:600;
+  padding:13px 20px;cursor:pointer;flex:none;font-size:15px
+}
+button.principal[disabled]{background:var(--linha);color:var(--tinta-fraca);cursor:default}
+button.texto{border:0;background:none;color:var(--acento);font-weight:600;cursor:pointer;padding:6px 0;font-size:14px}
+
+/* ---------- configuração ---------- */
+.painel{background:var(--carta);border:1px solid var(--linha);border-radius:var(--r);
+  box-shadow:var(--sombra);padding:20px;margin:24px 0}
+.painel h2{font-size:17px;margin-bottom:6px}
+.painel p{font-size:14px;color:var(--tinta-fraca);margin:0 0 14px;line-height:1.55}
+button.adicionar{
+  width:100%;margin-top:8px;padding:13px;border:1.5px dashed var(--linha);
+  border-radius:var(--r);background:transparent;color:var(--tinta-fraca);
+  font-weight:600;cursor:pointer;font-size:14px
+}
+button.adicionar:hover{border-color:var(--acento);color:var(--acento)}
+li.item.livre{grid-template-columns:1fr 116px}
+li.item.livre .nome-in,li.item.livre .cod-in{
+  width:100%;border:0;border-bottom:1px solid var(--linha);background:transparent;
+  padding:4px 0;font-size:15px
+}
+li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--tinta-fraca)}
+.oculto{display:none!important}
+.estado{font-size:13px;color:var(--tinta-fraca);padding:8px 0;min-height:20px}
+.estado.erro{color:var(--acento);font-weight:500}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="env">
+    <div class="marca">
+      <div class="etiqueta" aria-hidden="true"></div>
+      <h1>Ronda de Preços</h1>
+      <div class="sub" id="carimbo"></div>
+    </div>
+    <div class="contexto" id="contexto">
+      <div class="sel"><select id="loja" aria-label="Sua loja"><option>Carregando…</option></select></div>
+      <div class="sel"><select id="conc" aria-label="Concorrente visitado"><option>—</option></select></div>
+    </div>
+  </div>
+</header>
+
+<main class="env">
+
+  <section id="config" class="painel">
+    <h2>Primeiro acesso</h2>
+    <p>Cole a chave do Supabase uma única vez. Ela fica guardada só neste aparelho e não é enviada para mais ninguém.</p>
+    <input id="chave" class="campo" type="password" placeholder="service_role key" autocomplete="off" spellcheck="false">
+    <div class="estado" id="estadoConfig"></div>
+    <button class="principal" id="salvarChave" style="width:100%">Entrar</button>
+  </section>
+
+  <div id="app" class="oculto">
+    <div class="aviso" id="instrucao">
+      Escolha a loja e o concorrente, ande pela gôndola e digite o preço da etiqueta.
+      Cada preço é salvo sozinho ao sair do campo — <strong>não precisa enviar nada no fim.</strong>
+      No fim há espaço para anotar qualquer produto que chamar sua atenção na visita.
+    </div>
+
+    <div id="grupos"></div>
+
+    <div class="grupo">
+      <span class="rotulo">Achados na visita</span>
+      <span class="conta">o que chamar sua atenção</span>
+    </div>
+    <ol class="itens" id="livres"></ol>
+    <button class="adicionar" id="addLivre">+ Anotar outro produto</button>
+
+    <div class="estado" id="estado"></div>
+    <p style="text-align:center"><button class="texto" id="trocar">Trocar de aparelho ou chave</button></p>
+  </div>
+
+</main>
+
+<footer>
+  <div class="env barra">
+    <div class="progresso">
+      <div class="n" id="resumo">—</div>
+      <div class="trilho"><i id="trilho"></i></div>
+    </div>
+    <button class="principal" id="sincronizar" disabled>Tudo salvo</button>
+  </div>
+</footer>
+
+<script>
+(function(){
+"use strict";
+
+var SB = "https://estciwkeihmokvlnvaum.supabase.co";
+var LIMITE_ITENS = 20;
+
+var chave = localStorage.getItem("rondaChave") || "";
+var lojas = [], concorrentes = [], itens = [], grupos = [], nLivres = 0;
+var pendentes = JSON.parse(localStorage.getItem("rondaPendentes") || "[]");
+var coletaId = null;
+var salvos = {};
+
+var $ = function(id){ return document.getElementById(id); };
+
+function estado(txt, erro){
+  var e = $("estado");
+  e.textContent = txt || "";
+  e.className = "estado" + (erro ? " erro" : "");
+}
+
+function moeda(v){
+  if (v === null || v === undefined || v === "") return "—";
+  return Number(v).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function api(caminho, opcoes){
+  opcoes = opcoes || {};
+  var cab = {
+    "apikey": chave,
+    "Authorization": "Bearer " + chave,
+    "Content-Type": "application/json"
+  };
+  if (opcoes.prefer) cab["Prefer"] = opcoes.prefer;
+  return fetch(SB + "/rest/v1/" + caminho, {
+    method: opcoes.metodo || "GET",
+    headers: cab,
+    body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined
+  }).then(function(r){
+    if (!r.ok) return r.text().then(function(t){
+      throw new Error("HTTP " + r.status + " · " + t.slice(0,120));
+    });
+    return r.text().then(function(t){ return t ? JSON.parse(t) : null; });
+  });
+}
+
+/* alguns nomes de coluna variam entre versões do schema — descobre em vez de supor */
+function campo(obj, nomes, padrao){
+  for (var i=0;i<nomes.length;i++){
+    if (obj && obj[nomes[i]] !== undefined && obj[nomes[i]] !== null && obj[nomes[i]] !== "") return obj[nomes[i]];
+  }
+  return padrao;
+}
+
+/* ---------------- carga ---------------- */
+
+var CAMPOS = "ean,descricao,secao,preco_medio,score_kvi";
+
+function carregar(){
+  estado("Carregando cadastro…");
+  return Promise.all([
+    api("pricing_loja?select=*&order=cod.asc"),
+    api("pricing_concorrente?select=*"),
+    api("pricing_item?select=" + CAMPOS + "&ativo=is.true&tags=cs.%7BKVI%7D&order=score_kvi.desc&limit=" + LIMITE_ITENS),
+    api("pricing_item?select=" + CAMPOS + "&ativo=is.true&tags=cs.%7BOBRIGATORIO%7D&order=score_kvi.desc").catch(function(){ return []; })
+  ]).then(function(r){
+    lojas = r[0] || [];
+    concorrentes = r[1] || [];
+
+    var kvi = r[2] || [], obrig = r[3] || [];
+    var jaTem = {};
+    kvi.forEach(function(i){ jaTem[i.ean] = true; });
+    obrig = obrig.filter(function(i){ return !jaTem[i.ean]; });
+
+    grupos = [];
+    if (obrig.length) grupos.push({ rotulo:"Obrigatórios", itens:obrig });
+    if (kvi.length)   grupos.push({ rotulo:"KVI — os que movem preço", itens:kvi });
+
+    itens = obrig.concat(kvi);
+    estado("");
+    montarLojas();
+    montarGrupos();
+    atualizarResumo();
+  });
+}
+
+function montarLojas(){
+  var sel = $("loja");
+  sel.innerHTML = "";
+  lojas.forEach(function(l){
+    var o = document.createElement("option");
+    o.value = l.cod;
+    o.textContent = campo(l, ["nome","descricao","fantasia"], l.cod);
+    sel.appendChild(o);
+  });
+  var guardada = localStorage.getItem("rondaLoja");
+  if (guardada && lojas.some(function(l){ return l.cod === guardada; })) sel.value = guardada;
+  montarConcorrentes();
+}
+
+function montarConcorrentes(){
+  var cod = $("loja").value;
+  var sel = $("conc");
+  sel.innerHTML = "";
+
+  var daLoja = [], outros = [];
+  concorrentes.forEach(function(c){
+    if (c.ativo === false) return;
+    var lst = c.lojas;
+    if (Array.isArray(lst) && lst.indexOf(cod) >= 0) daLoja.push(c); else outros.push(c);
+  });
+
+  function opcao(c){
+    var o = document.createElement("option");
+    o.value = campo(c, ["nome","razao_social","descricao","fantasia"], "concorrente");
+    o.textContent = o.value;
+    return o;
+  }
+  function grupo(rotulo, lista){
+    if (!lista.length) return;
+    var g = document.createElement("optgroup");
+    g.label = rotulo;
+    lista.forEach(function(c){ g.appendChild(opcao(c)); });
+    sel.appendChild(g);
+  }
+  grupo("Diretos desta loja", daLoja);
+  grupo("Outros da região", outros);
+  if (!sel.options.length){
+    var o = document.createElement("option");
+    o.textContent = "Nenhum concorrente cadastrado";
+    sel.appendChild(o);
+  }
+  var g2 = localStorage.getItem("rondaConc");
+  if (g2) { for (var i=0;i<sel.options.length;i++) if (sel.options[i].value === g2) sel.selectedIndex = i; }
+}
+
+function caixaPreco(rotuloAria){
+  var cx = document.createElement("div");
+  cx.className = "entrada";
+  var rs = document.createElement("span"); rs.textContent = "R$";
+  var inp = document.createElement("input");
+  inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "0,00";
+  inp.setAttribute("aria-label", rotuloAria);
+  cx.appendChild(rs); cx.appendChild(inp);
+  return { caixa: cx, input: inp };
+}
+
+function linhaItem(it){
+  var li = document.createElement("li");
+  li.className = "item";
+  li.dataset.ean = it.ean;
+
+  var nome = document.createElement("div");
+  nome.className = "nome";
+  nome.textContent = it.descricao || it.ean;
+
+  var meu = document.createElement("div");
+  meu.className = "meu";
+  meu.innerHTML = "seu preço <b class='num'>R$ " + moeda(it.preco_medio) + "</b>" +
+                  (it.secao ? " · " + it.secao : "");
+
+  var e = caixaPreco("Preço do concorrente para " + (it.descricao || it.ean));
+  var dif = document.createElement("div"); dif.className = "dif";
+
+  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(meu); li.appendChild(dif);
+
+  e.input.addEventListener("input", function(){ comparar(li, it, e.input.value); });
+  e.input.addEventListener("change", function(){ registrar(li, it, e.input); });
+  e.input.addEventListener("keydown", function(ev){ if (ev.key === "Enter") e.input.blur(); });
+  return li;
+}
+
+function montarGrupos(){
+  var alvo = $("grupos");
+  alvo.innerHTML = "";
+  grupos.forEach(function(g){
+    var cab = document.createElement("div");
+    cab.className = "grupo";
+    cab.innerHTML = '<span class="rotulo">' + g.rotulo + '</span>' +
+                    '<span class="conta">' + g.itens.length + ' itens</span>';
+    var ol = document.createElement("ol");
+    ol.className = "itens";
+    g.itens.forEach(function(it){ ol.appendChild(linhaItem(it)); });
+    alvo.appendChild(cab); alvo.appendChild(ol);
+  });
+}
+
+/* ---- achados na visita: produto que o pesquisador resolve anotar ---- */
+function linhaLivre(){
+  nLivres++;
+  var it = { ean:"", descricao:"", preco_medio:null, livre:true };
+
+  var li = document.createElement("li");
+  li.className = "item livre";
+
+  var nome = document.createElement("input");
+  nome.className = "nome-in";
+  nome.placeholder = "produto (ex.: mussarela fatiada kg)";
+  nome.setAttribute("aria-label", "Nome do produto anotado");
+
+  var cod = document.createElement("input");
+  cod.className = "cod-in";
+  cod.placeholder = "código de barras (opcional)";
+  cod.inputMode = "numeric";
+  cod.setAttribute("aria-label", "Código de barras, opcional");
+
+  var e = caixaPreco("Preço do produto anotado");
+  var dif = document.createElement("div"); dif.className = "dif";
+
+  li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(cod); li.appendChild(dif);
+
+  function salvar(){
+    it.descricao = nome.value.trim();
+    it.ean = (cod.value.trim() || ("LIVRE-" + $("loja").value + "-" + Date.now() + "-" + nLivres)).slice(0, 40);
+    if (!it.descricao){ estado("Dê um nome ao produto antes de salvar o preço.", true); return; }
+    registrar(li, it, e.input);
+  }
+  e.input.addEventListener("change", salvar);
+  e.input.addEventListener("keydown", function(ev){ if (ev.key === "Enter") e.input.blur(); });
+  return li;
+}
+
+/* ---------------- comparação e gravação ---------------- */
+
+function numero(txt){
+  var v = parseFloat(String(txt).replace(/\s/g,"").replace(",", "."));
+  return isFinite(v) && v > 0 ? v : null;
+}
+
+function comparar(li, it, txt){
+  var v = numero(txt), meu = Number(it.preco_medio);
+  if (!v || !meu){ delete li.dataset.dif; li.querySelector(".dif").textContent = ""; return; }
+  var d = (v - meu) / meu * 100;
+  var el = li.querySelector(".dif");
+  if (Math.abs(d) < 1){
+    li.dataset.dif = "igual";
+    el.textContent = "praticamente igual ao seu";
+  } else if (d < 0){
+    li.dataset.dif = "barato";
+    el.textContent = "está " + Math.abs(d).toFixed(0) + "% mais barato que você";
+  } else {
+    li.dataset.dif = "caro";
+    el.textContent = "está " + d.toFixed(0) + "% mais caro que você";
+  }
+}
+
+function registrar(li, it, inp){
+  var v = numero(inp.value);
+  if (!v){ return; }
+  inp.value = moeda(v);
+
+  var linha = {
+    ean: it.ean,
+    loja_cod: $("loja").value,
+    estabelecimento: $("conc").value,
+    valor: v,
+    data_venda: new Date().toISOString(),
+    dist_km: 0,
+    desc_origem: (it.livre ? "ronda · achado · " : "ronda manual · ") + (it.descricao || "")
+  };
+  /* produto anotado na hora não existe no cadastro: cria a ficha antes do preço,
+     senão a chave estrangeira derruba a gravação */
+  if (it.livre) {
+    api("pricing_item", {
+      metodo: "POST",
+      corpo: [{ ean: it.ean, descricao: it.descricao.slice(0,60), tags: ["ACHADO"],
+                ativo: false, comparavel: false }],
+      prefer: "resolution=ignore-duplicates,return=minimal"
+    }).catch(function(){ /* se a tabela não exigir, segue mesmo assim */ });
+  }
+  var chaveLinha = linha.loja_cod + "|" + linha.estabelecimento + "|" + linha.ean;
+
+  pendentes = pendentes.filter(function(p){
+    return (p.loja_cod + "|" + p.estabelecimento + "|" + p.ean) !== chaveLinha;
+  });
+  pendentes.push(linha);
+  guardarPendentes();
+  li.classList.add("gravado");
+  atualizarResumo();
+  enviar();
+}
+
+function guardarPendentes(){
+  localStorage.setItem("rondaPendentes", JSON.stringify(pendentes));
+}
+
+function atualizarResumo(){
+  var total = itens.length || 1;
+  var preenchidos = document.querySelectorAll("li.item.gravado").length;
+  $("resumo").textContent = preenchidos + " de " + itens.length + " preços" +
+    (pendentes.length ? " · " + pendentes.length + " a enviar" : "");
+  $("trilho").style.width = Math.round(preenchidos / total * 100) + "%";
+  var b = $("sincronizar");
+  b.disabled = pendentes.length === 0;
+  b.textContent = pendentes.length ? "Enviar " + pendentes.length : "Tudo salvo";
+}
+
+var enviando = false;
+function enviar(){
+  if (enviando || !pendentes.length) return Promise.resolve();
+  enviando = true;
+  var lote = pendentes.slice();
+
+  var passo = coletaId
+    ? Promise.resolve()
+    : api("pricing_coleta", {metodo:"POST", corpo:[{tipo:"ronda"}], prefer:"return=representation"})
+        .then(function(r){ coletaId = r && r[0] ? r[0].id : null; });
+
+  return passo.then(function(){
+    var corpo = lote.map(function(l){
+      var c = {}; for (var k in l) c[k] = l[k];
+      if (coletaId) c.coleta_id = coletaId;
+      return c;
+    });
+    return api("pricing_preco", {metodo:"POST", corpo:corpo, prefer:"return=minimal"});
+  }).then(function(){
+    pendentes = pendentes.filter(function(p){ return lote.indexOf(p) < 0; });
+    guardarPendentes();
+    estado("Salvo às " + new Date().toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"}) + ".");
+    atualizarResumo();
+  }).catch(function(e){
+    estado("Sem conexão agora — " + pendentes.length + " preço(s) guardados no aparelho. Toque em Enviar quando voltar o sinal.", true);
+  }).then(function(){
+    enviando = false;
+  });
+}
+
+/* ---------------- eventos ---------------- */
+
+$("loja").addEventListener("change", function(){
+  localStorage.setItem("rondaLoja", this.value);
+  montarConcorrentes();
+  limparCampos();
+});
+$("conc").addEventListener("change", function(){
+  localStorage.setItem("rondaConc", this.value);
+  limparCampos();
+});
+
+function limparCampos(){
+  document.querySelectorAll("li.item").forEach(function(li){
+    li.classList.remove("gravado");
+    delete li.dataset.dif;
+    li.querySelector(".dif").textContent = "";
+    li.querySelectorAll("input").forEach(function(i){ i.value = ""; });
+  });
+  $("livres").innerHTML = "";
+  coletaId = null;
+  atualizarResumo();
+}
+
+$("sincronizar").addEventListener("click", function(){ estado("Enviando…"); enviar(); });
+
+$("addLivre").addEventListener("click", function(){
+  var li = linhaLivre();
+  $("livres").appendChild(li);
+  li.querySelector(".nome-in").focus();
+});
+
+$("salvarChave").addEventListener("click", function(){
+  var v = $("chave").value.trim();
+  if (!v){ $("estadoConfig").textContent = "Cole a chave para continuar."; return; }
+  chave = v;
+  $("chave").value = "";
+  $("estadoConfig").textContent = "Verificando…";
+  api("pricing_loja?select=cod&limit=1").then(function(){
+    localStorage.setItem("rondaChave", chave);
+    abrirApp();
+  }).catch(function(e){
+    chave = "";
+    $("estadoConfig").textContent = "Essa chave não foi aceita. Confira se copiou a service_role inteira.";
+  });
+});
+
+$("trocar").addEventListener("click", function(){
+  localStorage.removeItem("rondaChave");
+  chave = "";
+  $("app").classList.add("oculto");
+  $("config").classList.remove("oculto");
+  $("contexto").classList.add("oculto");
+});
+
+function abrirApp(){
+  $("config").classList.add("oculto");
+  $("app").classList.remove("oculto");
+  $("contexto").classList.remove("oculto");
+  carregar().catch(function(e){ estado("Não consegui carregar o cadastro: " + e.message, true); });
+}
+
+$("carimbo").innerHTML = new Date().toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"short"});
+
+if (chave){ abrirApp(); } else { $("contexto").classList.add("oculto"); }
+window.addEventListener("online", function(){ enviar(); });
+atualizarResumo();
+
+})();
+</script>
+</body>
+</html>
