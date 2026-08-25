@@ -131,6 +131,45 @@ li.item.livre .nome-in,li.item.livre .cod-in{
   padding:4px 0;font-size:15px
 }
 li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--tinta-fraca)}
+button.bipar{
+  width:100%;margin-bottom:12px;padding:13px;border:0;border-radius:10px;
+  background:var(--tinta);color:var(--carta);font-weight:600;font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:9px
+}
+button.bipar::before{
+  content:"";width:19px;height:15px;flex:none;
+  background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px)
+}
+#camera{
+  position:fixed;inset:0;z-index:100;background:#000;display:none;
+  flex-direction:column;align-items:center;justify-content:center
+}
+#camera.aberta{display:flex}
+#camera video{width:100%;max-height:70vh;object-fit:cover}
+.mira{
+  position:absolute;top:50%;left:8%;right:8%;height:110px;transform:translateY(-50%);
+  border:2px solid rgba(255,255,255,.9);border-radius:10px;
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.45)
+}
+.mira::after{
+  content:"";position:absolute;top:50%;left:8px;right:8px;height:2px;
+  background:var(--acento);opacity:.9
+}
+#camera .rodape{
+  position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:10px;align-items:stretch
+}
+#camera .dica{color:#fff;text-align:center;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#camera .manual{display:flex;gap:8px}
+#camera .manual input{
+  flex:1;min-width:0;border:0;border-radius:10px;padding:12px;
+  font-family:"IBM Plex Mono",monospace;font-size:15px
+}
+#camera button{border:0;border-radius:10px;padding:12px 18px;font-weight:600;cursor:pointer}
+#camera .usar{background:var(--acento);color:#fff}
+#camera .fechar{background:rgba(255,255,255,.16);color:#fff}
+li.item.piscando{animation:pisca 1.2s ease}
+@keyframes pisca{0%,100%{box-shadow:var(--sombra)}30%{box-shadow:0 0 0 3px var(--acento)}}
 .oculto{display:none!important}
 .estado{font-size:13px;color:var(--tinta-fraca);padding:8px 0;min-height:20px}
 .estado.erro{color:var(--acento);font-weight:500}
@@ -150,6 +189,7 @@ li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;col
       <div class="sel"><select id="loja" aria-label="Sua loja"><option>Carregando…</option></select></div>
       <div class="sel"><select id="conc" aria-label="Concorrente visitado"><option>—</option></select></div>
     </div>
+    <button class="bipar" id="bipar" type="button">Bipar código de barras</button>
   </div>
 </header>
 
@@ -184,6 +224,19 @@ li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;col
   </div>
 
 </main>
+
+<div id="camera">
+  <video id="video" playsinline muted></video>
+  <div class="mira" aria-hidden="true"></div>
+  <div class="rodape">
+    <div class="dica" id="dicaCamera">Aponte para o código de barras</div>
+    <div class="manual">
+      <input id="codManual" inputmode="numeric" placeholder="ou digite o código" aria-label="Digitar código de barras">
+      <button class="usar" id="usarCod">Usar</button>
+    </div>
+    <button class="fechar" id="fecharCamera">Fechar</button>
+  </div>
+</div>
 
 <footer>
   <div class="env barra">
@@ -398,9 +451,10 @@ function linhaLivre(){
   li.appendChild(nome); li.appendChild(e.caixa); li.appendChild(cod); li.appendChild(dif);
 
   function salvar(){
-    it.descricao = nome.value.trim();
-    it.ean = (cod.value.trim() || ("LIVRE-" + $("loja").value + "-" + Date.now() + "-" + nLivres)).slice(0, 40);
-    if (!it.descricao){ estado("Dê um nome ao produto antes de salvar o preço.", true); return; }
+    var codigo = cod.value.replace(/\D/g, "");
+    it.descricao = nome.value.trim() || (codigo ? ("produto " + codigo) : "");
+    it.ean = (codigo || ("LIVRE-" + $("loja").value + "-" + Date.now() + "-" + nLivres)).slice(0, 40);
+    if (!it.descricao){ estado("Dê um nome ao produto, ou bipe o código.", true); return; }
     registrar(li, it, e.input);
   }
   e.input.addEventListener("change", salvar);
@@ -538,6 +592,117 @@ function limparCampos(){
 }
 
 $("sincronizar").addEventListener("click", function(){ estado("Enviando…"); enviar(); });
+
+/* ---------------- leitor de código de barras ---------------- */
+
+var fluxo = null, lendo = false, detector = null;
+
+function normEan(v){
+  v = String(v || "").replace(/\D/g, "");
+  return v.replace(/^0+/, "");   /* 07891… e 7891… são o mesmo produto */
+}
+
+function acharItem(ean){
+  var alvo = normEan(ean);
+  for (var i = 0; i < itens.length; i++){
+    if (normEan(itens[i].ean) === alvo) return itens[i];
+  }
+  return null;
+}
+
+function abrirCamera(){
+  var cx = $("camera");
+  cx.classList.add("aberta");
+  $("codManual").value = "";
+  $("dicaCamera").textContent = "Aponte para o código de barras";
+
+  if (!("BarcodeDetector" in window)){
+    $("dicaCamera").textContent = "Este aparelho não lê código pela câmera. Digite abaixo.";
+    $("codManual").focus();
+    return;
+  }
+  if (!detector){
+    detector = new window.BarcodeDetector({
+      formats: ["ean_13","ean_8","upc_a","upc_e","code_128"]
+    });
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } })
+    .then(function(s){
+      fluxo = s;
+      var v = $("video");
+      v.srcObject = s;
+      v.play();
+      lendo = true;
+      procurar();
+    })
+    .catch(function(){
+      $("dicaCamera").textContent = "Não consegui abrir a câmera. Digite o código abaixo.";
+      $("codManual").focus();
+    });
+}
+
+function procurar(){
+  if (!lendo) return;
+  detector.detect($("video")).then(function(cods){
+    if (cods && cods.length){
+      lendo = false;
+      if (navigator.vibrate) navigator.vibrate(60);
+      fecharCamera();
+      aoLer(cods[0].rawValue);
+      return;
+    }
+    requestAnimationFrame(procurar);
+  }).catch(function(){
+    requestAnimationFrame(procurar);
+  });
+}
+
+function fecharCamera(){
+  lendo = false;
+  if (fluxo){ fluxo.getTracks().forEach(function(t){ t.stop(); }); fluxo = null; }
+  $("video").srcObject = null;
+  $("camera").classList.remove("aberta");
+}
+
+function aoLer(codigo){
+  var it = acharItem(codigo);
+
+  if (it){
+    /* é um item da cesta: leva o pesquisador direto para a linha dele */
+    var li = document.querySelector('li.item[data-ean="' + it.ean + '"]');
+    if (li){
+      li.scrollIntoView({ block: "center", behavior: "smooth" });
+      li.classList.remove("piscando");
+      void li.offsetWidth;
+      li.classList.add("piscando");
+      var inp = li.querySelector(".entrada input");
+      setTimeout(function(){ inp.focus(); }, 350);
+      estado(it.descricao + " — digite o preço.");
+      return;
+    }
+  }
+
+  /* não é da cesta: entra como achado, já com o código preenchido */
+  var nova = linhaLivre();
+  $("livres").appendChild(nova);
+  nova.querySelector(".cod-in").value = String(codigo).replace(/\D/g, "");
+  nova.scrollIntoView({ block: "center", behavior: "smooth" });
+  nova.classList.add("piscando");
+  setTimeout(function(){ nova.querySelector(".nome-in").focus(); }, 350);
+  estado("Fora da cesta — anote o nome e o preço.");
+}
+
+$("bipar").addEventListener("click", abrirCamera);
+$("fecharCamera").addEventListener("click", fecharCamera);
+$("usarCod").addEventListener("click", function(){
+  var c = $("codManual").value.replace(/\D/g, "");
+  if (!c){ $("dicaCamera").textContent = "Digite o código para continuar."; return; }
+  fecharCamera();
+  aoLer(c);
+});
+$("codManual").addEventListener("keydown", function(e){
+  if (e.key === "Enter") $("usarCod").click();
+});
 
 $("addLivre").addEventListener("click", function(){
   var li = linhaLivre();
