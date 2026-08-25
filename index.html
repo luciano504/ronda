@@ -131,6 +131,8 @@ li.item.livre .nome-in,li.item.livre .cod-in{
   padding:4px 0;font-size:15px
 }
 li.item.livre .cod-in{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--tinta-fraca)}
+.sel.setor{margin-bottom:10px}
+li.item.escondido,.grupo.escondido,ol.itens.escondido{display:none}
 button.bipar{
   width:100%;margin-bottom:12px;padding:13px;border:0;border-radius:10px;
   background:var(--tinta);color:var(--carta);font-weight:600;font-size:15px;cursor:pointer;
@@ -189,6 +191,7 @@ li.item.piscando{animation:pisca 1.2s ease}
       <div class="sel"><select id="loja" aria-label="Sua loja"><option>Carregando…</option></select></div>
       <div class="sel"><select id="conc" aria-label="Concorrente visitado"><option>—</option></select></div>
     </div>
+    <div class="sel setor"><select id="setor" aria-label="Filtrar por seção"><option>Todas as seções</option></select></div>
     <button class="bipar" id="bipar" type="button">Bipar código de barras</button>
   </div>
 </header>
@@ -330,6 +333,7 @@ function carregar(){
     estado("");
     montarLojas();
     montarGrupos();
+    montarSetores();
     atualizarResumo();
   });
 }
@@ -390,6 +394,7 @@ function linhaItem(it){
   var li = document.createElement("li");
   li.className = "item";
   li.dataset.ean = it.ean;
+  li.dataset.secao = (it.secao || "Sem seção");
 
   var nome = document.createElement("div");
   nome.className = "nome";
@@ -411,6 +416,54 @@ function linhaItem(it){
   return li;
 }
 
+function montarSetores(){
+  var sel = $("setor");
+  var conta = {};
+  itens.forEach(function(i){
+    var s = i.secao || "Sem seção";
+    conta[s] = (conta[s] || 0) + 1;
+  });
+  var nomes = Object.keys(conta).sort(function(a,b){ return conta[b] - conta[a]; });
+
+  sel.innerHTML = "";
+  var todas = document.createElement("option");
+  todas.value = "";
+  todas.textContent = "Todas as seções (" + itens.length + ")";
+  sel.appendChild(todas);
+
+  nomes.forEach(function(n){
+    var o = document.createElement("option");
+    o.value = n;
+    o.textContent = n + " (" + conta[n] + ")";
+    sel.appendChild(o);
+  });
+
+  var guardada = localStorage.getItem("rondaSetor");
+  if (guardada && conta[guardada]) sel.value = guardada;
+  aplicarSetor();
+}
+
+function aplicarSetor(){
+  var alvo = $("setor").value;
+
+  document.querySelectorAll("#grupos li.item").forEach(function(li){
+    var mostra = !alvo || li.dataset.secao === alvo;
+    li.classList.toggle("escondido", !mostra);
+  });
+
+  /* some com o cabeçalho de grupo que ficou sem nenhuma linha visível */
+  document.querySelectorAll("#grupos ol.itens").forEach(function(ol){
+    var visiveis = ol.querySelectorAll("li.item:not(.escondido)").length;
+    var cab = document.querySelector('.grupo[data-grupo="' + ol.dataset.grupo + '"]');
+    ol.classList.toggle("escondido", visiveis === 0);
+    if (cab){
+      cab.classList.toggle("escondido", visiveis === 0);
+      var c = cab.querySelector(".conta");
+      if (c) c.textContent = visiveis + (visiveis === 1 ? " item" : " itens");
+    }
+  });
+}
+
 function montarGrupos(){
   var alvo = $("grupos");
   alvo.innerHTML = "";
@@ -422,6 +475,7 @@ function montarGrupos(){
     var ol = document.createElement("ol");
     ol.className = "itens";
     g.itens.forEach(function(it){ ol.appendChild(linhaItem(it)); });
+    cab.dataset.grupo = g.rotulo; ol.dataset.grupo = g.rotulo;
     alvo.appendChild(cab); alvo.appendChild(ol);
   });
 }
@@ -691,6 +745,11 @@ function aoLer(codigo){
   setTimeout(function(){ nova.querySelector(".nome-in").focus(); }, 350);
   estado("Fora da cesta — anote o nome e o preço.");
 }
+
+$("setor").addEventListener("change", function(){
+  localStorage.setItem("rondaSetor", this.value);
+  aplicarSetor();
+});
 
 $("bipar").addEventListener("click", abrirCamera);
 $("fecharCamera").addEventListener("click", fecharCamera);
