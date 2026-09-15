@@ -846,7 +846,9 @@ function acharItem(ean){
 var destinoLeitura = null;   /* campo que recebe o código, quando vier de um similar */
 
 function abrirCamera(campoDestino){
-  destinoLeitura = campoDestino || null;
+  /* só aceita um campo de texto de verdade — o clique do botão passava o evento aqui
+     e o leitor achava que era "similar", travando sem abrir o produto */
+  destinoLeitura = (campoDestino && campoDestino.tagName === "INPUT") ? campoDestino : null;
   var cx = $("camera");
   cx.classList.add("aberta");
   $("codManual").value = "";
@@ -914,8 +916,17 @@ function aoLer(codigo){
 
   if (it){
     /* é um item da cesta: leva o pesquisador direto para a linha dele */
-    var li = document.querySelector('li.item[data-ean="' + it.ean + '"]');
+    var li = null;
+    document.querySelectorAll("#grupos li.item").forEach(function(x){
+      if (!li && normEan(x.dataset.ean) === normEan(it.ean)) li = x;
+    });
     if (li){
+      /* item escondido pelo filtro de setor: volta a mostrar todos para achar a linha */
+      if (li.classList.contains("escondido")){
+        $("setor").value = "";
+        localStorage.setItem("rondaSetor", "");
+        aplicarSetor();
+      }
       li.scrollIntoView({ block: "center", behavior: "smooth" });
       li.classList.remove("piscando");
       void li.offsetWidth;
@@ -942,7 +953,7 @@ $("setor").addEventListener("change", function(){
   aplicarSetor();
 });
 
-$("bipar").addEventListener("click", abrirCamera);
+$("bipar").addEventListener("click", function(){ abrirCamera(null); });
 $("fecharCamera").addEventListener("click", fecharCamera);
 $("usarCod").addEventListener("click", function(){
   var c = $("codManual").value.replace(/\D/g, "");
